@@ -12,8 +12,12 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 import { MEMORY_PROMPT, Persona, scheduledInstruction, systemPrompt } from './prompt.ts';
 
-const MODEL = Deno.env.get('CHAT_MODEL') ?? 'claude-sonnet-5-5';
-const MEMORY_MODEL = Deno.env.get('MEMORY_MODEL') ?? 'claude-haiku-5-5';
+// Which AI writes the texts: Claude if an Anthropic key is set, otherwise free Gemini.
+const ANTHROPIC_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
+const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
+const PROVIDER = ANTHROPIC_KEY ? 'claude' : 'gemini';
+const MODEL = Deno.env.get('CHAT_MODEL') ?? (PROVIDER === 'claude' ? 'claude-sonnet-5-5' : 'gemini-3.8-flash');
+const MEMORY_MODEL = Deno.env.get('MEMORY_MODEL') ?? (PROVIDER === 'claude' ? 'claude-haiku-5-5' : 'gemini-3.5-flash-lite');
 const DAILY_LIMIT_PER_DEVICE = Number(Deno.env.get('DAILY_LIMIT_PER_DEVICE') ?? 80);
 const DAILY_LIMIT_TOTAL = Number(Deno.env.get('DAILY_LIMIT_TOTAL') ?? 3000);
 const CONTACT = Deno.env.get('PUSH_CONTACT') ?? 'mailto:warm-texts@example.com';
@@ -71,13 +75,41 @@ function localParts(tz: string) {
   return { date, hour, label };
 }
 
-// ---------- Claude ----------
+// ---------- AI (Claude or Gemini) ----------
 
-async function claude(system: string, messages: { role: 'user' | 'assistant'; content: string }[], model = MODEL, maxTokens = 400): Promise<string> {
+type Turn = { role: 'user' | 'assistant'; content: string };
+
+function claude(system: string, messages: Turn[], model = MODEL, maxTokens = 400): Promise<string> {
+  return PROVIDER === 'claude' ? anthropic(system, messages, model, maxTokens) : gemini(system, messages, model);
+}
+
+async function gemini(system: string, messages: Turn[], model: string): Promise<string> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+      // Generous limit: some Gemini models spend part of it "thinking" before answering.
+      generationConfig: { temperature: 1, maxOutputTokens: 2048 },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
+  const data = await res.json();
+  return (data.candidates?.[0]?.content?.parts ?? [])
+    .filter((p: { text?: string; thought?: boolean }) => p.text && !p.thought)
+    .map((p: { text: string }) => p.text)
+    .join('')
+    .trim();
+}
+
+async function anthropic(system: string, messages: Turn[], model: string, maxTokens: number): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
-      'x-api-key': Deno.env.get('ANTHROPIC_API_KEY') ?? '',
+      'x-api-key': ANTHROPIC_KEY,
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },

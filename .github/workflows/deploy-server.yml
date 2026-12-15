@@ -25,9 +25,15 @@ jobs:
       - name: Create or update database tables
         run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-all --yes
       - name: Save secrets on the server
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          supabase secrets set --yes \
-            ANTHROPIC_API_KEY="${{ secrets.ANTHROPIC_API_KEY }}" \
-            CRON_SECRET="${{ secrets.CRON_SECRET }}"
+          # Only send the AI keys that exist (Claude is used if its key is set, else Gemini).
+          args=("CRON_SECRET=$CRON_SECRET")
+          [ -n "$ANTHROPIC_API_KEY" ] && args+=("ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY")
+          [ -n "$GEMINI_API_KEY" ] && args+=("GEMINI_API_KEY=$GEMINI_API_KEY")
+          supabase secrets set --yes "${args[@]}"
       - name: Deploy function
         run: supabase functions deploy api --no-verify-jwt --use-api --yes

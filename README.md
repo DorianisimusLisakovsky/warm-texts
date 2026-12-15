@@ -34,5 +34,5 @@ Every push to `main` runs **Actions → Test and deploy preview**, which type-ch
 
 ## Settings in GitHub (Settings → Secrets and variables → Actions)
 
-Secrets: `ANTHROPIC_API_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CRON_SECRET`
+Secrets: `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY` (Claude, used when set), `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `CRON_SECRET`
 Variable: `SUPABASE_PROJECT_REF`
