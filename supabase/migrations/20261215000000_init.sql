@@ -41,3 +41,9 @@ alter table devices enable row level security;
 alter table inbox enable row level security;
 alter table usage enable row level security;
 alter table app_config enable row level security;
+
+-- The server function uses the service role; give it access explicitly
+-- (new projects may not grant API access to new tables automatically).
+grant usage on schema public to service_role;
+grant all on table devices, inbox, usage, app_config to service_role;
+grant usage, select on sequence inbox_id_seq to service_role;
