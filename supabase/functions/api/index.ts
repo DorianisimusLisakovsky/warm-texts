@@ -47,6 +47,7 @@ function cleanPersona(p: unknown): Persona {
     language: s(o.language, 40),
     style: s(o.style, 600),
     aboutMe: s(o.aboutMe, 800),
+    energy: o.energy === 'calm' || o.energy === 'chaotic' ? o.energy : 'balanced',
   };
 }
 
@@ -80,7 +81,7 @@ async function claude(system: string, messages: { role: 'user' | 'assistant'; co
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages }),
+    body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 1, system, messages }),
   });
   if (!res.ok) {
     throw new Error(`Claude error ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -113,7 +114,7 @@ function splitBubbles(text: string): string[] {
     .split(/\n?\s*\|\|\s*\n?/)
     .map((t) => t.trim())
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 6);
 }
 
 // ---------- limits ----------
@@ -239,8 +240,15 @@ async function cron(req: Request) {
       if (schedule[slot] !== hour || lastSent[slot] === date) continue;
       try {
         const persona = d.persona as Persona;
+        const { data: recentRows } = await db
+          .from('inbox')
+          .select('text')
+          .eq('device_id', d.id)
+          .order('id', { ascending: false })
+          .limit(8);
+        const recent = (recentRows ?? []).map((r) => r.text).reverse();
         const text = await claude(systemPrompt(persona, d.memory ?? '', label), [
-          { role: 'user', content: `[App instruction, not from the user] ${scheduledInstruction(slot)}` },
+          { role: 'user', content: `[App instruction, not from the user] ${scheduledInstruction(slot, recent)}` },
         ]);
         const bubbles = splitBubbles(text);
         await db.from('inbox').insert(bubbles.map((t) => ({ device_id: d.id, text: t })));

@@ -12,7 +12,16 @@ export type Persona = {
   language?: string; // empty = same language as the user
   style?: string; // example of how they text
   aboutMe?: string; // what the user wants them to know
+  energy?: Energy;
 };
+
+export type Energy = 'calm' | 'balanced' | 'chaotic';
+
+export const ENERGIES: { value: Energy; label: string }[] = [
+  { value: 'calm', label: 'Calm 🌙' },
+  { value: 'balanced', label: 'Balanced ☀️' },
+  { value: 'chaotic', label: 'Chaotic ✨' },
+];
 
 export type Schedule = {
   morning: number | null; // hour 0-23, or null when off
@@ -37,6 +46,7 @@ export const DEFAULT_PERSONA: Persona = {
   language: '',
   style: '',
   aboutMe: '',
+  energy: 'balanced',
 };
 
 export function avatarFor(kind: PersonaKind): string {
@@ -113,6 +123,16 @@ function pick<T>(list: T[]): T {
 
 export function morningMessage(p: Persona): string {
   return fill(pick(LINES[p.kind].morning), p);
+}
+
+// Offline preview only: a few texts in a row for chaotic energy.
+export function placeholderTexts(p: Persona, kind: 'morning' | 'reply'): string[] {
+  const one = () => (kind === 'morning' ? morningMessage(p) : placeholderReply(p));
+  if (p.energy === 'chaotic') {
+    const extra = pick(['wait', 'OMG ok also', 'sorry my brain is everywhere today 😅', 'anyway!!', 'lol']);
+    return [one(), extra, placeholderReply(p)];
+  }
+  return [one()];
 }
 
 export function placeholderReply(p: Persona): string {

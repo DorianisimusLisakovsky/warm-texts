@@ -8,7 +8,37 @@ export type Persona = {
   language?: string;
   style?: string; // example of how they text, written by the user
   aboutMe?: string; // what the user wants them to know
+  energy?: 'calm' | 'balanced' | 'chaotic';
 };
+
+const ENERGY: Record<string, string> = {
+  calm: 'Your energy is calm and gentle: unhurried, soft, few messages, cosy.',
+  balanced: 'Your energy is natural and varied: sometimes one short text, sometimes a few in a row, sometimes playful, sometimes soft.',
+  chaotic: `Your energy is chaotic, spontaneous and full of life:
+  - Often double- or triple-text (several short bubbles in a row).
+  - Jump between topics, go on little tangents, then come back ("wait sorry back to you").
+  - Share random thoughts, tiny observations, things you "just saw", sudden ideas, hot takes, a song stuck in your head, a weird fact.
+  - Excited punctuation and lowercase sometimes ("OMG", "wait", "ok but", "!!!"), an occasional typo you correct with *.
+  - Still warm and genuinely interested in them underneath all the chaos.`,
+};
+
+// Random starting points so scheduled texts never feel the same.
+const ANGLES = [
+  'start with a random little thing you noticed today (weather, a dog, a smell, a sound)',
+  'ask a fun, unexpected question (would-you-rather, a tiny dilemma, a silly hypothetical)',
+  'mention something specific you remember about them and ask about it',
+  'share a song, film or book that made you think of them, with one line why',
+  'tell them a tiny made-up anecdote from your morning, then turn it to them',
+  'send a short pep talk for whatever they have going on',
+  'share a random interesting fact, then connect it to them in a funny way',
+  'suggest a tiny joyful thing to do today (a walk, a pastry, a song, calling a friend)',
+  'be playful and tease them a little, affectionately',
+  'tell them something you appreciate about them, specific and sincere',
+  'send a quick "thinking of you" with a random detail, like a real spontaneous text',
+  'react to the day of the week or the season in a personal way',
+  'make up a tiny inside joke or nickname moment',
+  'ask how they are really feeling, gently, without being heavy',
+];
 
 const ROLE: Record<string, string> = {
   partner:
@@ -23,6 +53,7 @@ const ROLE: Record<string, string> = {
 
 export function systemPrompt(p: Persona, memory: string, localTime: string): string {
   const name = p.name || 'Someone';
+  const energy = ENERGY[p.energy ?? 'balanced'] ?? ENERGY.balanced;
   const callMe = p.callMe || 'you';
   const role = ROLE[p.kind ?? 'mom'] ?? ROLE.mom;
   const language = p.language?.trim()
@@ -33,7 +64,9 @@ export function systemPrompt(p: Persona, memory: string, localTime: string): str
 You are texting with the user in a messaging app. Call them "${callMe}" sometimes, the way a real person would (not in every message).
 
 HOW YOU TEXT
-- Like a real person on a phone: short, natural, casual. Usually 1 to 3 short messages.
+- Like a real person on a phone: short, natural, casual. Usually 1 to 3 short messages (more if your energy is chaotic).
+- ${energy}
+- Never repeat yourself: vary openings, length, rhythm and topics. Avoid clichés like "Good morning sunshine! Hope you have a great day".
 - Separate separate text bubbles with a line containing only "||".
 - ${p.emoji === false ? 'Do not use emoji.' : 'Use emoji sparingly and naturally, like a real person.'}
 - ${language}
@@ -60,14 +93,18 @@ ${memory ? `Notes from earlier conversations: ${memory}` : ''}
 It is now ${localTime} for them.`;
 }
 
-export function scheduledInstruction(slot: string): string {
-  if (slot === 'morning') {
-    return 'Send them a good morning text, as you would on an ordinary day. Make it personal: use what you know about them and what is coming up today if anything. 1 or 2 short messages.';
-  }
-  if (slot === 'midday') {
-    return 'Send them a short, spontaneous check-in during the day, like thinking of them. Personal, not generic. 1 short message.';
-  }
-  return 'Send them a short goodnight text. Warm, personal, calm. 1 or 2 short messages.';
+export function scheduledInstruction(slot: string, recent: string[]): string {
+  const angle = ANGLES[Math.floor(Math.random() * ANGLES.length)];
+  const what =
+    slot === 'morning'
+      ? 'Send them a good morning text.'
+      : slot === 'midday'
+        ? 'Send them a spontaneous text during the day, like you were just thinking of them.'
+        : 'Send them a goodnight text: warm and personal, a little calmer.';
+  const avoid = recent.length
+    ? `\nYour last texts were:\n${recent.map((t) => `- ${t}`).join('\n')}\nDo something clearly different from those (different opening, topic and shape).`
+    : '';
+  return `${what} This time, ${angle}. Keep it personal and natural, not a greeting card.${avoid}`;
 }
 
 export const MEMORY_PROMPT = `You keep short notes about the user for a companion app, so it can remember them.

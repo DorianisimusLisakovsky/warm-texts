@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { avatarFor, morningMessage, Persona, placeholderReply } from './personas';
+import { avatarFor, Persona, placeholderTexts } from './personas';
 import { loadMessages, Message, newId, saveMessages } from './storage';
 import { askReply, fetchInbox, hasServer } from './api';
 import { colors } from './theme';
@@ -38,7 +38,8 @@ export default function ChatScreen({ persona, deviceId, onOpenSettings }: Props)
       if (saved.length > 0) {
         setMessages(saved);
       } else if (!hasServer) {
-        setMessages([{ id: newId(), from: 'them', text: morningMessage(persona), at: Date.now() }]);
+        const now = Date.now();
+        setMessages(placeholderTexts(persona, 'morning').map((text, i) => ({ id: newId(), from: 'them', text, at: now + i })));
       }
       checkInbox();
     });
@@ -88,7 +89,7 @@ export default function ChatScreen({ persona, deviceId, onOpenSettings }: Props)
     try {
       if (!hasServer) {
         await wait(700);
-        await showReplies([placeholderReply(persona)]);
+        await showReplies(placeholderTexts(persona, 'reply'));
         return;
       }
       await wait(600);
@@ -125,7 +126,7 @@ export default function ChatScreen({ persona, deviceId, onOpenSettings }: Props)
     if (hasServer) {
       sendText('I need you right now 🥺');
     } else {
-      showReplies([morningMessage(persona)]);
+      showReplies(placeholderTexts(persona, 'morning'));
     }
   }
 

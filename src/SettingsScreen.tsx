@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Persona, PERSONA_KINDS, Schedule } from './personas';
+import { ENERGIES, Persona, PERSONA_KINDS, Schedule } from './personas';
 import { hasServer } from './api';
 import { disablePush, enablePush, pushState, PushState } from './push';
 import { colors } from './theme';
@@ -104,6 +104,22 @@ export default function SettingsScreen({ persona, schedule, onSave, onCancel, on
           placeholderTextColor={colors.grayText}
           onChangeText={(callMe) => setP({ ...p, callMe })}
         />
+
+        <Text style={styles.label}>Their energy</Text>
+        <View style={styles.segment}>
+          {ENERGIES.map((e) => {
+            const active = (p.energy ?? 'balanced') === e.value;
+            return (
+              <Pressable
+                key={e.value}
+                style={[styles.segmentItem, active && styles.segmentActive]}
+                onPress={() => setP({ ...p, energy: e.value })}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{e.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <Text style={styles.label}>Language</Text>
         <TextInput
@@ -243,6 +259,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
+  segment: { flexDirection: 'row', backgroundColor: colors.gray, borderRadius: 10, padding: 3 },
+  segmentItem: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
+  segmentActive: { backgroundColor: '#FFFFFF' },
+  segmentText: { fontSize: 14, color: colors.text },
+  segmentTextActive: { fontWeight: '600' },
   multi: { minHeight: 84, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
   rowLabel: { fontSize: 16, color: colors.text },
