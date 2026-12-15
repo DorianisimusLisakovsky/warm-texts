@@ -1,0 +1,8 @@
+# Supabase project settings. The real project is chosen by the
+# SUPABASE_PROJECT_REF variable in GitHub when the workflow deploys.
+project_id = "warm-texts"
+
+[functions.api]
+# The app calls this function without a login; the function itself
+# limits how much each device can use.
+verify_jwt = false

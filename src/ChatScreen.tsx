@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -11,19 +12,22 @@ import {
 } from 'react-native';
 import { avatarFor, morningMessage, Persona, placeholderReply } from './personas';
 import { loadMessages, Message, newId, saveMessages } from './storage';
+import { askReply, fetchInbox, hasServer } from './api';
 import { colors } from './theme';
 
-type Props = { persona: Persona; onOpenSettings: () => void };
+type Props = { persona: Persona; deviceId: string; onOpenSettings: () => void };
 
 function timeLabel(at: number): string {
   const d = new Date(at);
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function ChatScreen({ persona, onOpenSettings }: Props) {
+export default function ChatScreen({ persona, deviceId, onOpenSettings }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
+  const [notice, setNotice] = useState('');
+  const busy = useRef(false);
   const listRef = useRef<FlatList<Message>>(null);
   const loaded = useRef(false);
 
@@ -33,10 +37,16 @@ export default function ChatScreen({ persona, onOpenSettings }: Props) {
       loaded.current = true;
       if (saved.length > 0) {
         setMessages(saved);
-      } else {
+      } else if (!hasServer) {
         setMessages([{ id: newId(), from: 'them', text: morningMessage(persona), at: Date.now() }]);
       }
+      checkInbox();
     });
+    // Check for new texts whenever the app comes back to the front.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkInbox();
+    });
+    return () => sub.remove();
     // only on first open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -46,29 +56,77 @@ export default function ChatScreen({ persona, onOpenSettings }: Props) {
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
   }, [messages, typing]);
 
-  function reply() {
-    // A short "typing…" pause makes it feel like a real person.
-    setTimeout(() => setTyping(true), 700);
-    setTimeout(() => {
+  async function checkInbox() {
+    if (!hasServer) return;
+    try {
+      const incoming = await fetchInbox(deviceId);
+      if (incoming.length) {
+        setMessages((m) => [...m, ...incoming.map((x) => ({ id: newId(), from: 'them' as const, text: x.text, at: x.at }))]);
+      }
+    } catch {
+      // offline: try again next time
+    }
+  }
+
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  // Show replies one bubble at a time, with "typing…" in between, like a real person.
+  async function showReplies(replies: string[]) {
+    for (const text of replies) {
+      setTyping(true);
+      await wait(Math.min(900 + text.length * 35, 3500));
       setTyping(false);
-      setMessages((m) => [...m, { id: newId(), from: 'them', text: placeholderReply(persona), at: Date.now() }]);
-    }, 2200 + Math.random() * 1500);
+      setMessages((m) => [...m, { id: newId(), from: 'them', text, at: Date.now() }]);
+      await wait(400);
+    }
+  }
+
+  async function reply(history: Message[]) {
+    if (busy.current) return;
+    busy.current = true;
+    setNotice('');
+    try {
+      if (!hasServer) {
+        await wait(700);
+        await showReplies([placeholderReply(persona)]);
+        return;
+      }
+      await wait(600);
+      setTyping(true);
+      const replies = await askReply(
+        deviceId,
+        persona,
+        history.map((m) => ({ from: m.from, text: m.text })),
+      );
+      setTyping(false);
+      await showReplies(replies);
+    } catch {
+      setTyping(false);
+      setNotice('Message not delivered. Check your internet and try again.');
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  function sendText(text: string) {
+    const next = [...messages, { id: newId(), from: 'me' as const, text, at: Date.now() }];
+    setMessages(next);
+    reply(next);
   }
 
   function send() {
     const text = draft.trim();
     if (!text) return;
-    setMessages((m) => [...m, { id: newId(), from: 'me', text, at: Date.now() }]);
     setDraft('');
-    reply();
+    sendText(text);
   }
 
   function needYouNow() {
-    setTyping(true);
-    setTimeout(() => {
-      setTyping(false);
-      setMessages((m) => [...m, { id: newId(), from: 'them', text: morningMessage(persona), at: Date.now() }]);
-    }, 1800);
+    if (hasServer) {
+      sendText('I need you right now 🥺');
+    } else {
+      showReplies([morningMessage(persona)]);
+    }
   }
 
   return (
@@ -115,6 +173,7 @@ export default function ChatScreen({ persona, onOpenSettings }: Props) {
         }
       />
 
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <Pressable style={styles.needButton} onPress={needYouNow}>
         <Text style={styles.needText}>I need you now 💌</Text>
       </Pressable>
@@ -212,5 +271,6 @@ const styles = StyleSheet.create({
   },
   sendDisabled: { opacity: 0.4 },
   sendArrow: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  notice: { textAlign: 'center', color: '#FF3B30', fontSize: 12, marginBottom: 6 },
   disclosure: { textAlign: 'center', fontSize: 10, color: colors.grayText, paddingBottom: 6 },
 });

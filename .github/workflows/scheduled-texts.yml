@@ -1,0 +1,21 @@
+# Every 15 minutes, asks the server to send any good morning / check-in /
+# goodnight texts that are due. (GitHub may run it a few minutes late.)
+name: Scheduled texts
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  send:
+    if: ${{ vars.SUPABASE_PROJECT_REF != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send due texts
+        run: |
+          curl -sS --fail-with-body -X POST \
+            "https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co/functions/v1/api" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -d '{"action":"cron"}'

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_PERSONA, Persona } from './personas';
+import { DEFAULT_PERSONA, DEFAULT_SCHEDULE, Persona, Schedule } from './personas';
 
 export type Message = {
   id: string;
@@ -10,6 +10,8 @@ export type Message = {
 
 const PERSONA_KEY = 'warm-texts/persona';
 const MESSAGES_KEY = 'warm-texts/messages';
+const SCHEDULE_KEY = 'warm-texts/schedule';
+const DEVICE_KEY = 'warm-texts/device-id';
 
 export async function loadPersona(): Promise<Persona> {
   try {
@@ -47,4 +49,43 @@ export async function saveMessages(list: Message[]): Promise<void> {
 
 export function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function loadSchedule(): Promise<Schedule> {
+  try {
+    const raw = await AsyncStorage.getItem(SCHEDULE_KEY);
+    return raw ? { ...DEFAULT_SCHEDULE, ...JSON.parse(raw) } : DEFAULT_SCHEDULE;
+  } catch {
+    return DEFAULT_SCHEDULE;
+  }
+}
+
+export async function saveSchedule(s: Schedule): Promise<void> {
+  try {
+    await AsyncStorage.setItem(SCHEDULE_KEY, JSON.stringify(s));
+  } catch {
+    // ignore
+  }
+}
+
+function uuid(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+// A random id for this installation (no account needed).
+export async function deviceId(): Promise<string> {
+  try {
+    const saved = await AsyncStorage.getItem(DEVICE_KEY);
+    if (saved) return saved;
+    const id = uuid();
+    await AsyncStorage.setItem(DEVICE_KEY, id);
+    return id;
+  } catch {
+    return uuid();
+  }
 }

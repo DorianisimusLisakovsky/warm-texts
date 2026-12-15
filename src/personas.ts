@@ -9,7 +9,18 @@ export type Persona = {
   name: string; // what the persona is called, shown at the top of the chat
   callMe: string; // what the persona calls the user
   emoji: boolean; // whether the persona uses emoji
+  language?: string; // empty = same language as the user
+  style?: string; // example of how they text
+  aboutMe?: string; // what the user wants them to know
 };
+
+export type Schedule = {
+  morning: number | null; // hour 0-23, or null when off
+  midday: number | null;
+  night: number | null;
+};
+
+export const DEFAULT_SCHEDULE: Schedule = { morning: 8, midday: null, night: null };
 
 export const PERSONA_KINDS: { kind: PersonaKind; label: string; defaultName: string; avatar: string }[] = [
   { kind: 'partner', label: 'Partner', defaultName: 'Alex', avatar: '💙' },
@@ -23,6 +34,9 @@ export const DEFAULT_PERSONA: Persona = {
   name: 'Mom',
   callMe: 'sunshine',
   emoji: true,
+  language: '',
+  style: '',
+  aboutMe: '',
 };
 
 export function avatarFor(kind: PersonaKind): string {

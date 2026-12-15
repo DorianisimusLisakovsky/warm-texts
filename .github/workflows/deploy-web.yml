@@ -32,6 +32,8 @@ jobs:
         run: npx expo export -p web
         env:
           EXPO_OFFLINE: '1'
+          # Empty until SUPABASE_PROJECT_REF is set; then the app talks to the server.
+          EXPO_PUBLIC_API_URL: ${{ vars.SUPABASE_PROJECT_REF && format('https://{0}.supabase.co/functions/v1/api', vars.SUPABASE_PROJECT_REF) || '' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
